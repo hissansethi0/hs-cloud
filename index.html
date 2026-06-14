@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HS Cloud 💬 | HISSAN SETHI</title>
+
+  <script async custom-element="amp-auto-ads"
+          src="https://cdn.ampproject.org/v0/amp-auto-ads-0.1.js">
+  </script>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+
+  <style>
+    :root { --bg: #050b14; --panel: rgba(13, 27, 46, 0.9); --border: rgba(140, 181, 255, 0.12); --text: #eff5ff; --muted: #9ab3d3; --primary: #4f8cff; --accent: #19d3a6; --danger: #ff4757; --radius: 20px; }
+    * { box-sizing: border-box; outline: none; }
+    body { margin: 0; min-height: 100vh; font-family: 'Inter', sans-serif; color: var(--text); background: var(--bg); background-image: radial-gradient(circle at 0% 0%, rgba(79, 140, 255, 0.15), transparent 40%); overflow: hidden; }
+    .app-container { width: 100%; height: 100vh; display: flex; align-items: center; justify-content: center; }
+    #authScreen { width: min(450px, 90%); z-index: 10; }
+    #mainApp { display: none; width: min(1200px, 95%); padding: 20px 0; height: 100vh; overflow-y: auto; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 25px; backdrop-filter: blur(20px); margin-bottom: 20px; }
+    .gradient-text { background: linear-gradient(135deg, #fff, var(--primary)); -webkit-background-clip: text; color: transparent; font-weight: 800; }
+    input, select { width: 100%; padding: 14px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: #fff; margin-bottom: 12px; }
+    .btn { padding: 14px 22px; border-radius: 12px; border: none; font-weight: 700; cursor: pointer; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+    .btn-p { background: var(--primary); color: white; width: 100%; }
+    .btn-s { background: rgba(255,255,255,0.08); color: white; border: 1px solid var(--border); width: 100%; }
+    .btn-danger { background: var(--danger); color: white; padding: 8px 15px; }
+
+    .pin-input { font-size: 2rem !important; letter-spacing: 15px; text-align: center; max-width: 200px; margin: 10px auto; display: block; }
+
+    .loader { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top: 2px solid #fff; border-radius: 50%; animation: spin 0.8s linear infinite; display: none; }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+    .vault-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 12px; margin-top: 20px; }
+    .media-item { border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 1; cursor: pointer; border: 1px solid var(--border); position: relative; }
+    .media-item img, .media-item video { width: 100%; height: 100%; object-fit: cover; }
+
+    /* DELETE BUTTON STYLE */
+    .del-btn { position: absolute; top: 5px; right: 5px; background: rgba(255, 71, 87, 0.9); color: white; border: none; width: 24px; height: 24px; border-radius: 50%; font-size: 14px; font-weight: bold; cursor: pointer; z-index: 5; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 5px rgba(0,0,0,0.3); }
+
+    #mediaViewer { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 10000; flex-direction: column; align-items: center; justify-content: center; }
+    #mediaViewer.active { display: flex; }
+    #viewerContent img, #viewerContent video { max-width: 95vw; max-height: 80vh; border-radius: 8px; }
+    .close-viewer { position: absolute; top: 30px; right: 30px; font-size: 40px; color: white; cursor: pointer; }
+    .meter-bg { background: rgba(255,255,255,0.05); height: 10px; border-radius: 10px; margin: 15px 0; }
+    .meter-fill { height: 100%; background: var(--accent); width: 0%; transition: 0.5s; border-radius: 10px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="mediaViewer"><span class="close-viewer" onclick="closeViewer()">×</span><div id="viewerContent"></div></div>
+
+  <div class="app-container">
+    <div id="authScreen">
+      <div class="card" style="text-align:center;">
+        <h1 class="gradient-text">HS Cloud Portal</h1>
+        <div id="signupFields" class="hidden">
+            <input type="text" id="regName" placeholder="Full Name">
+            <select id="regQuestion">
+                <option value="pet">Security: First pet?</option>
+                <option value="city">Security: Birth city?</option>
+            </select>
+            <input type="text" id="regAnswer" placeholder="Security Answer">
+        </div>
+        <div id="mainInputs">
+            <div style="display:flex; gap:8px;">
+                <input type="text" id="emailUser" placeholder="username" style="flex:1">
+                <select id="emailDomain" style="width:130px;"><option value="@gmail.com">@gmail.com</option></select>
+            </div>
+            <input type="password" id="regPass" placeholder="Password">
+        </div>
+        <button class="btn btn-p" id="authBtn">Enter Cloud</button>
+        <button class="btn btn-s" id="toggleSignup" style="margin-top:10px; width:100%;">Create Account</button>
+      </div>
+    </div>
+
+    <div id="mainApp">
+      <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+          <h2 class="gradient-text" style="margin:0; font-size:1.1rem;">HS CLOUD SYSTEM</h2>
+          <button class="btn btn-danger" onclick="location.reload()">Logout</button>
+      </div>
+
+      <section class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 class="gradient-text" style="margin:0;">Private Vault</h2>
+            <span id="storageInfo" style="font-weight: bold; color: var(--accent);">0 MB / 10 GB</span>
+        </div>
+        <div class="meter-bg"><div class="meter-fill" id="meter"></div></div>
+
+        <div id="vaultLocked" style="text-align:center; padding:20px;">
+           <img src="https://img.icons8.com/fluency/96/lock.png" width="40" style="margin-bottom:10px;"><br>
+           <p id="vaultStatusText" style="color:var(--muted); font-size:0.9rem;">Vault Locked</p>
+           <input type="password" id="pinInput" class="pin-input" maxlength="4" inputmode="numeric" placeholder="PIN">
+           <button class="btn btn-p" id="unlockVaultBtn" style="width:auto">Unlock Vault</button>
+        </div>
+
+        <div id="vaultOpened" class="hidden">
+          <input type="file" id="fileInp" accept="image/*,video/*" style="display:none">
+          <button class="btn btn-p" style="width:auto" onclick="document.getElementById('fileInp').click()">
+              <span>+ Upload Media</span>
+              <div class="loader" id="uploadLoader"></div>
+          </button>
+          <div id="gallery" class="vault-grid"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = { databaseURL: "https://hs-cloud1-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    const CLOUD_NAME = "dcaomiuls";
+    const UPLOAD_PRESET = "Hs-cloud";
+
+    let currentUser = null;
+    let authMode = 'login';
+    const sanitizeKey = (email) => email.replace(/\./g, ',');
+
+    document.getElementById('toggleSignup').onclick = () => {
+      authMode = authMode === 'signup' ? 'login' : 'signup';
+      document.getElementById('signupFields').classList.toggle('hidden', authMode !== 'signup');
+      document.getElementById('authBtn').innerText = authMode === 'signup' ? 'Register' : 'Enter Cloud';
+    };
+
+    document.getElementById('authBtn').onclick = () => {
+      const userPart = document.getElementById('emailUser').value.trim().toLowerCase();
+      const pass = document.getElementById('regPass').value;
+      const sEmail = sanitizeKey(userPart + "@gmail.com");
+
+      if(authMode === 'signup') {
+        const name = document.getElementById('regName').value;
+        const ans = document.getElementById('regAnswer').value;
+        database.ref('users/' + sEmail).set({ email: userPart+"@gmail.com", name, pass, answer: ans, premium: (userPart==='hissansethi'?1:0) })
+        .then(() => { alert("Success! Now Login."); location.reload(); });
+      } else {
+        database.ref('users/' + sEmail).once('value', (snap) => {
+            const data = snap.val();
+            if (data && data.pass === pass) { currentUser = data; loginSuccess(); }
+            else { alert("Login Failed"); }
+        });
+      }
+    };
+
+    function loginSuccess() {
+      document.getElementById('authScreen').style.display = "none";
+      document.getElementById('mainApp').style.display = "block";
+      if(!currentUser.vaultPin) {
+          document.getElementById('vaultStatusText').innerText = "Set a 4-Digit PIN";
+          document.getElementById('unlockVaultBtn').innerText = "Set PIN";
+      }
+      updateStorage();
+    }
+
+    document.getElementById('unlockVaultBtn').onclick = () => {
+        const enteredPin = document.getElementById('pinInput').value;
+        if(enteredPin.length < 4) return alert("PIN must be 4 digits");
+        const sEmail = sanitizeKey(currentUser.email);
+
+        if(!currentUser.vaultPin) {
+            database.ref('users/' + sEmail).update({ vaultPin: enteredPin });
+            currentUser.vaultPin = enteredPin;
+            openVault();
+        } else {
+            if(enteredPin === currentUser.vaultPin) { openVault(); }
+            else { alert("Wrong PIN"); }
+        }
+    };
+
+    function openVault() {
+        document.getElementById('vaultLocked').classList.add('hidden');
+        document.getElementById('vaultOpened').classList.remove('hidden');
+        renderGallery();
+    }
+
+    document.getElementById('fileInp').onchange = (e) => {
+      const file = e.target.files[0];
+      if(!file) return;
+      document.getElementById('uploadLoader').style.display = "block";
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("upload_preset", UPLOAD_PRESET);
+
+      fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/upload`, { method: "POST", body: formData })
+      .then(res => res.json())
+      .then(data => {
+          if(data.secure_url) {
+            database.ref('vault/' + sanitizeKey(currentUser.email)).push({
+                fileData: data.secure_url,
+                size: file.size,
+                type: file.type
+            }).then(() => { document.getElementById('uploadLoader').style.display = "none"; });
+          }
+      }).catch(() => { document.getElementById('uploadLoader').style.display = "none"; });
+    };
+
+    // RENDER GALLERY WITH DELETE BUTTON
+    function renderGallery() {
+      const g = document.getElementById('gallery');
+      const sEmail = sanitizeKey(currentUser.email);
+      database.ref('vault/' + sEmail).on('value', (snap) => {
+          g.innerHTML = "";
+          snap.forEach(child => {
+              const item = child.val();
+              const itemKey = child.key; // The unique ID in Firebase
+
+              const div = document.createElement('div');
+              div.className = "media-item";
+
+              // Delete Button
+              const delBtn = document.createElement('button');
+              delBtn.className = "del-btn";
+              delBtn.innerText = "×";
+              delBtn.onclick = (e) => {
+                  e.stopPropagation(); // Stops it from opening the media viewer
+                  if(confirm("Delete this file permanently?")) {
+                      database.ref('vault/' + sEmail + '/' + itemKey).remove();
+                  }
+              };
+
+              div.onclick = () => viewMedia(item.fileData, item.type);
+
+              let content = item.type.includes('image') ? `<img src="${item.fileData}">` : `<video src="${item.fileData}"></video><span style="position:absolute;bottom:5px;right:5px;font-size:10px;">▶</span>`;
+
+              div.innerHTML = content;
+              div.appendChild(delBtn);
+              g.appendChild(div);
+          });
+      });
+    }
+
+    function updateStorage() {
+        database.ref('vault/' + sanitizeKey(currentUser.email)).on('value', (snap) => {
+            let total = 0;
+            snap.forEach(c => total += c.val().size || 0);
+            let mb = (total / (1024 * 1024)).toFixed(2);
+            let limit = (currentUser.premium == 1) ? 25 : 10;
+            document.getElementById('storageInfo').innerText = `${mb} MB / ${limit} GB`;
+            let percent = (mb / (limit * 1024)) * 100;
+            document.getElementById('meter').style.width = Math.min(percent, 100) + "%";
+        });
+    }
+
+    function viewMedia(src, type) {
+        document.getElementById('mediaViewer').classList.add('active');
+        const content = document.getElementById('viewerContent');
+        content.innerHTML = type.includes('image') ? `<img src="${src}">` : `<video src="${src}" controls autoplay></video>`;
+    }
+
+    function closeViewer() {
+        document.getElementById('mediaViewer').classList.remove('active');
+        document.getElementById('viewerContent').innerHTML = "";
+    }
+  </script>
+</body>
+</html>
